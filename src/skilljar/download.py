@@ -50,13 +50,13 @@ def extract_video_links(page):
 
     return video_links
 
-def download_course(slug, output_dir=None):
+def download_course(slug, output_dir=None, dry_run=False):
     """Download all videos from a course."""
     if not output_dir:
         output_dir = os.getenv("DOWNLOAD_DIR", os.path.expanduser("~/Skilljar"))
     
     url = f"{BASE_URL.rstrip('/')}/{slug}"
-    logger.info(f"Starting download for course: {slug}")
+    logger.info(f"{'[DRY RUN] ' if dry_run else ''}Starting download for course: {slug}")
     
     with sync_playwright() as playwright:
         try:
@@ -65,16 +65,6 @@ def download_course(slug, output_dir=None):
             
             logger.info(f"Navigating to course page: {url}")
             page.goto(url, wait_until="domcontentloaded")
-            
-            try:
-                page.wait_for_selector(".dp-curriculum, #curriculum-list", timeout=15000)
-            except Exception:
-                logger.error("Curriculum not found. Cannot proceed with download.")
-                return
-
-            course_title = sanitize_filename(page.title().split("|")[0].strip())
-            course_path = os.path.join(output_dir, course_title)
-            os.makedirs(course_path, exist_ok=True)
             
             curriculum_container = page.query_selector(".dp-curriculum, #curriculum-list")
             if not curriculum_container:
@@ -89,6 +79,11 @@ def download_course(slug, output_dir=None):
             if not curriculum_container:
                 logger.error("Curriculum container not found.")
                 return
+
+            course_title = sanitize_filename(page.title().split("|")[0].strip())
+            course_path = os.path.join(output_dir, course_title)
+            if not dry_run:
+                os.makedirs(course_path, exist_ok=True)
 
             items = curriculum_container.query_selector_all("li, div.lesson-section, a.lesson-modular, a.lesson-video, a.lesson-quiz, a.lesson-pdf")
             
@@ -152,47 +147,44 @@ def download_course(slug, output_dir=None):
             for sec_idx, section in enumerate(structure, 1):
                 section_dir_name = f"{sec_idx:02d}. {section['title']}"
                 section_path = os.path.join(course_path, section_dir_name)
-                os.makedirs(section_path, exist_ok=True)
+                if not dry_run:
+                    os.makedirs(section_path, exist_ok=True)
                 
                 for les_idx, lesson in enumerate(section["lessons"], 1):
-                    logger.info(f"Processing lesson: {lesson['title']}")
-                    
-                    # Construct base filename to check if already exists
-                    if len(section["lessons"]) > 1:
-                        filename_prefix = f"{les_idx:02d}."
-                    else:
-                        filename_prefix = f"{les_idx:02d}."
-                    
-                    # We check if any file starting with this index exists to skip
-                    existing_files = [f for f in os.listdir(section_path) if f.startswith(f"{les_idx:02d}.")]
-                    if existing_files:
-                        logger.info(f"Skipping lesson {lesson['title']} - already downloaded.")
-                        continue
+                    if not dry_run:
+                        # Construct base filename to check if already exists
+                        existing_files = [f for f in os.listdir(section_path) if f.startswith(f"{les_idx:02d}.")]
+                        if existing_files:
+                            logger.info(f"Skipping lesson {lesson['title']} - already downloaded.")
+                            continue
 
+                    logger.info(f"Processing lesson: {lesson['title']}")
                     page.goto(lesson["url"], wait_until="domcontentloaded")
                     # Wait for video components to load
-                    page.wait_for_timeout(5000)
+                    page.wait_for_timeout(3000 if dry_run else 5000)
                     
                     video_links = extract_video_links(page)
                     
                     if not video_links:
-                        logger.warning(f"No video found in lesson: {lesson['title']}")
+                        if not dry_run:
+                            logger.warning(f"No video found in lesson: {lesson['title']}")
                         continue
                     
                     for v_idx, video_url in enumerate(video_links, 1):
-                        if len(video_links) > 1:
-                            filename = f"{les_idx:02d}.{v_idx} {lesson['title']}"
+                        if dry_run:
+                            print(f"[DRY RUN] Would download: {lesson['title']}")
+                            print(f"          URL: {video_url}")
+                            print(f"          To: {section_dir_name}/{les_idx:02d}. {lesson['title']}")
                         else:
-                            filename = f"{les_idx:02d}. {lesson['title']}"
-                        
-                        output_path = os.path.join(section_path, filename)
-                        
-                        # Skip if already exists (basic check, yt-dlp also handles this but we can avoid the call)
-                        # We don't know the extension yet, so we just let yt-dlp handle it if we want to be thorough
-                        # or we check for common extensions
-                        download_video(video_url, output_path)
+                            if len(video_links) > 1:
+                                filename = f"{les_idx:02d}.{v_idx} {lesson['title']}"
+                            else:
+                                filename = f"{les_idx:02d}. {lesson['title']}"
+                            
+                            output_path = os.path.join(section_path, filename)
+                            download_video(video_url, output_path)
 
-            logger.info(f"Download completed for course: {course_title}")
+            logger.info(f"{'[DRY RUN] ' if dry_run else ''}Download completed for course: {course_title}")
             browser.close()
         except Exception as e:
             logger.error(f"Error during download: {e}")

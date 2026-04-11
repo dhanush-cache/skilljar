@@ -41,6 +41,7 @@ def main():
     download_parser = subparsers.add_parser("download", help="Download course content")
     download_parser.add_argument("slug", help="Course URL slug")
     download_parser.add_argument("-o", "--output", help="Output directory (defaults to ~/Skilljar)")
+    download_parser.add_argument("-n", "--dry-run", action="store_true", help="Extract URLs without downloading")
     
     args = parser.parse_args()
     setup_logging(args.verbose)
@@ -50,7 +51,7 @@ def main():
     elif args.command == "view":
         view_course(args.slug)
     elif args.command == "download":
-        download_course(args.slug, args.output)
+        download_course(args.slug, args.output, dry_run=args.dry_run)
     else:
         parser.print_help()
 
