@@ -17,3 +17,4 @@ wheels/
 
 # Session data
 storage_state.json
+courses_cache.json
