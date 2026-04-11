@@ -1,7 +1,7 @@
 [project]
 name = "skilljar"
 version = "0.1.0"
-description = "Add your description here"
+description = "A CLI tool for scraping and downloading courses from Anthropic's SkillJar."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
