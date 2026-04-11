@@ -6,8 +6,19 @@ from skilljar.auth import get_authenticated_context
 from skilljar.courses import list_courses
 
 # Logging setup
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+def setup_logging(verbose: bool):
+    """Configure logging based on the verbose flag."""
+    level = logging.INFO if verbose else logging.WARNING
+    # Clear existing handlers if any
+    for handler in logging.root.handlers[:]:
+        logging.root.removeHandler(handler)
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        stream=sys.stderr
+    )
 
 def download_courses():
     """Download available courses (Placeholder)."""
@@ -21,12 +32,15 @@ def download_courses():
 
 def main():
     parser = argparse.ArgumentParser(description="SkillJar Scraper CLI")
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging")
+    
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     
     subparsers.add_parser("list", help="List available courses")
     subparsers.add_parser("download", help="Download courses")
     
     args = parser.parse_args()
+    setup_logging(args.verbose)
     
     if args.command == "list":
         list_courses()
