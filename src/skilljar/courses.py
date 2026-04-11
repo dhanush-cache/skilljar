@@ -11,7 +11,7 @@ COURSES_CACHE_FILE = "courses_cache.json"
 CURRICULUM_CACHE_FILE = "curriculum_cache.json"
 CACHE_TTL = 86400  # 1 day in seconds
 
-def list_courses():
+def list_courses(quiet=False):
     """List all available courses and their URL slugs with 1-day caching."""
     # Try to load from cache
     if os.path.exists(COURSES_CACHE_FILE):
@@ -21,14 +21,17 @@ def list_courses():
                 
             timestamp = cache_data.get("timestamp", 0)
             if time.time() - timestamp < CACHE_TTL:
-                logger.info("Loading courses from cache...")
+                if not quiet:
+                    logger.info("Loading courses from cache...")
                 courses = cache_data.get("courses", [])
-                display_courses(courses)
+                display_courses(courses, quiet=quiet)
                 return
             else:
-                logger.info("Cache expired. Fetching fresh data...")
+                if not quiet:
+                    logger.info("Cache expired. Fetching fresh data...")
         except (json.JSONDecodeError, IOError) as e:
-            logger.warning(f"Failed to read cache: {e}. Fetching fresh data...")
+            if not quiet:
+                logger.warning(f"Failed to read cache: {e}. Fetching fresh data...")
 
     # Fetch fresh data
     courses = fetch_courses()
@@ -41,11 +44,13 @@ def list_courses():
             }
             with open(COURSES_CACHE_FILE, "w") as f:
                 json.dump(cache_data, f, indent=4)
-            logger.info(f"Saved {len(courses)} courses to cache.")
+            if not quiet:
+                logger.info(f"Saved {len(courses)} courses to cache.")
         except IOError as e:
-            logger.warning(f"Failed to save cache: {e}")
+            if not quiet:
+                logger.warning(f"Failed to save cache: {e}")
         
-        display_courses(courses)
+        display_courses(courses, quiet=quiet)
 
 def fetch_courses():
     """Scrape the course list from Skilljar."""
@@ -86,18 +91,23 @@ def fetch_courses():
     
     return courses
 
-def display_courses(courses):
+def display_courses(courses, quiet=False):
     """Print the course list to the console."""
     if not courses:
-        logger.info("No courses found.")
+        if not quiet:
+            logger.info("No courses found.")
         return
 
-    print(f"\n{'TITLE':<50} {'SLUG'}")
-    print("-" * 70)
-    for course in courses:
-        print(f"{course['title']:<50} {course['slug']}")
-    print("-" * 70)
-    logger.info(f"Total: {len(courses)} courses.")
+    if quiet:
+        for course in courses:
+            print(course['slug'])
+    else:
+        print(f"\n{'TITLE':<50} {'SLUG'}")
+        print("-" * 70)
+        for course in courses:
+            print(f"{course['title']:<50} {course['slug']}")
+        print("-" * 70)
+        logger.info(f"Total: {len(courses)} courses.")
 
 def view_course(slug):
     """Display the curriculum of a course with 1-day caching."""

@@ -32,7 +32,8 @@ def main():
     
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     
-    subparsers.add_parser("list", help="List available courses")
+    list_parser = subparsers.add_parser("list", help="List available courses")
+    list_parser.add_argument("-q", "--quiet", action="store_true", help="Only list course slugs")
     
     view_parser = subparsers.add_parser("view", help="View course curriculum")
     view_parser.add_argument("slug", help="Course URL slug")
@@ -45,7 +46,7 @@ def main():
     setup_logging(args.verbose)
     
     if args.command == "list":
-        list_courses()
+        list_courses(quiet=args.quiet)
     elif args.command == "view":
         view_course(args.slug)
     elif args.command == "download":
