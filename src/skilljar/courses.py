@@ -97,3 +97,55 @@ def display_courses(courses):
         print(f"{course['title']:<50} {course['slug']}")
     print("-" * 70)
     logger.info(f"Total: {len(courses)} courses.")
+
+def view_course(slug):
+    """Display the curriculum of a course in a tree structure."""
+    url = f"{BASE_URL.rstrip('/')}/{slug}"
+    logger.info(f"Fetching curriculum for {slug}...")
+    
+    with sync_playwright() as playwright:
+        try:
+            browser, context = get_authenticated_context(playwright)
+            page = context.new_page()
+            
+            # Using a longer timeout and waiting for content
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            
+            # Wait for curriculum list
+            try:
+                page.wait_for_selector(".dp-curriculum", timeout=15000)
+            except Exception:
+                logger.warning("Timeout waiting for curriculum. It might not be visible or formatted differently.")
+            
+            # Extract course title
+            course_title = page.title().split("|")[0].strip()
+            print(f"\n{course_title}")
+            print("=" * len(course_title))
+            
+            curriculum_list = page.query_selector("ul.dp-curriculum")
+            
+            if not curriculum_list:
+                logger.info("No curriculum found for this course.")
+                browser.close()
+                return
+
+            items = curriculum_list.query_selector_all("li")
+            for item in items:
+                classes = item.get_attribute("class") or ""
+                
+                if "section" in classes:
+                    section_title = item.inner_text().strip()
+                    print(f"\n├── {section_title}")
+                elif any(l_type in classes for l_type in ["lesson-modular", "lesson-video", "lesson-quiz", "lesson-pdf"]):
+                    # It's a lesson
+                    lesson_title_elem = item.query_selector(".lesson-wrapper")
+                    if lesson_title_elem:
+                        # Lesson title might include time, extract just the title
+                        lesson_text = lesson_title_elem.inner_text().strip()
+                        lesson_title = lesson_text.split("\n")[0].strip()
+                        print(f"│   └── {lesson_title}")
+            
+            print()
+            browser.close()
+        except Exception as e:
+            logger.error(f"Error viewing course {slug}: {e}")

@@ -3,7 +3,7 @@ import sys
 import logging
 from playwright.sync_api import sync_playwright
 from skilljar.auth import get_authenticated_context
-from skilljar.courses import list_courses
+from skilljar.courses import list_courses, view_course
 
 # Logging setup
 logger = logging.getLogger(__name__)
@@ -37,6 +37,10 @@ def main():
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     
     subparsers.add_parser("list", help="List available courses")
+    
+    view_parser = subparsers.add_parser("view", help="View course curriculum")
+    view_parser.add_argument("slug", help="Course URL slug")
+    
     subparsers.add_parser("download", help="Download courses")
     
     args = parser.parse_args()
@@ -44,6 +48,8 @@ def main():
     
     if args.command == "list":
         list_courses()
+    elif args.command == "view":
+        view_course(args.slug)
     elif args.command == "download":
         download_courses()
     else:
