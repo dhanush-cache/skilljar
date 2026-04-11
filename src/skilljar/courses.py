@@ -171,12 +171,23 @@ def fetch_curriculum(slug):
                 logger.warning("Timeout waiting for curriculum content.")
             
             curriculum_data["course_title"] = page.title().split("|")[0].strip()
-            
             curriculum_container = page.query_selector("ul.dp-curriculum, #curriculum-list")
+
             if not curriculum_container:
-                logger.info("No curriculum found.")
+                # Try to enroll if an enroll button is present
+                enroll_btn = page.query_selector(".clp__enroll-btn, a:has-text('Enroll'), button:has-text('Enroll'), a:has-text('Register')")
+                if enroll_btn:
+                    logger.info(f"Course curriculum not visible. Attempting to enroll in {slug}...")
+                    enroll_btn.click()
+                    page.wait_for_timeout(5000)
+                    # Re-check for curriculum
+                    curriculum_container = page.query_selector("ul.dp-curriculum, #curriculum-list")
+
+            if not curriculum_container:
+                logger.info("No curriculum found for this course.")
                 browser.close()
                 return None
+
 
             items = curriculum_container.query_selector_all("li, div.lesson-section, a.lesson-modular, a.lesson-video, a.lesson-quiz, a.lesson-pdf")
             

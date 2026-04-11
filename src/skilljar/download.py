@@ -76,7 +76,16 @@ def download_course(slug, output_dir=None):
             course_path = os.path.join(output_dir, course_title)
             os.makedirs(course_path, exist_ok=True)
             
-            curriculum_container = page.query_selector("ul.dp-curriculum, #curriculum-list")
+            curriculum_container = page.query_selector(".dp-curriculum, #curriculum-list")
+            if not curriculum_container:
+                # Try to enroll
+                enroll_btn = page.query_selector(".clp__enroll-btn, a:has-text('Enroll'), button:has-text('Enroll'), a:has-text('Register')")
+                if enroll_btn:
+                    logger.info(f"Course curriculum not visible. Attempting to enroll in {slug}...")
+                    enroll_btn.click()
+                    page.wait_for_timeout(5000)
+                    curriculum_container = page.query_selector(".dp-curriculum, #curriculum-list")
+            
             if not curriculum_container:
                 logger.error("Curriculum container not found.")
                 return
