@@ -1,9 +1,15 @@
 import argparse
 import sys
 import logging
+import os
+from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 from skilljar.auth import get_authenticated_context
 from skilljar.courses import list_courses, view_course
+from skilljar.download import download_course
+
+# Load environment variables
+load_dotenv()
 
 # Logging setup
 logger = logging.getLogger(__name__)
@@ -20,16 +26,6 @@ def setup_logging(verbose: bool):
         stream=sys.stderr
     )
 
-def download_courses():
-    """Download available courses (Placeholder)."""
-    logger.info("Downloading available courses...")
-    with sync_playwright() as playwright:
-        try:
-            browser, context = get_authenticated_context(playwright)
-            browser.close()
-        except Exception as e:
-            logger.error(f"Error: {e}")
-
 def main():
     parser = argparse.ArgumentParser(description="SkillJar Scraper CLI")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging")
@@ -41,7 +37,9 @@ def main():
     view_parser = subparsers.add_parser("view", help="View course curriculum")
     view_parser.add_argument("slug", help="Course URL slug")
     
-    subparsers.add_parser("download", help="Download courses")
+    download_parser = subparsers.add_parser("download", help="Download course content")
+    download_parser.add_argument("slug", help="Course URL slug")
+    download_parser.add_argument("-o", "--output", help="Output directory (defaults to ~/Skilljar)")
     
     args = parser.parse_args()
     setup_logging(args.verbose)
@@ -51,7 +49,7 @@ def main():
     elif args.command == "view":
         view_course(args.slug)
     elif args.command == "download":
-        download_courses()
+        download_course(args.slug, args.output)
     else:
         parser.print_help()
 
