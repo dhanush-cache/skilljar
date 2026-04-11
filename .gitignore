@@ -18,3 +18,4 @@ wheels/
 # Session data
 storage_state.json
 courses_cache.json
+curriculum_cache.json
