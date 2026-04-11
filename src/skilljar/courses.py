@@ -122,26 +122,40 @@ def view_course(slug):
             print(f"\n{course_title}")
             print("=" * len(course_title))
             
-            curriculum_list = page.query_selector("ul.dp-curriculum")
+            curriculum_container = page.query_selector("ul.dp-curriculum, #curriculum-list")
             
-            if not curriculum_list:
+            if not curriculum_container:
                 logger.info("No curriculum found for this course.")
                 browser.close()
                 return
 
-            items = curriculum_list.query_selector_all("li")
+            # Support both ul.dp-curriculum and #curriculum-list
+            items = curriculum_container.query_selector_all("li, div.lesson-section, a.lesson-modular, a.lesson-video, a.lesson-quiz, a.lesson-pdf")
+            
             for item in items:
+                tag_name = item.evaluate("node => node.tagName").lower()
                 classes = item.get_attribute("class") or ""
                 
-                if "section" in classes:
-                    section_title = item.inner_text().strip()
-                    print(f"\n├── {section_title}")
+                # Check for section
+                if "section" in classes or tag_name == "h3" or item.query_selector("h3"):
+                    # For #curriculum-list, section title is in h3
+                    h3 = item.query_selector("h3")
+                    if h3:
+                        section_title = h3.inner_text().strip()
+                    else:
+                        section_title = item.inner_text().strip()
+                    
+                    if section_title:
+                        print(f"\n├── {section_title}")
+                
+                # Check for lesson
                 elif any(l_type in classes for l_type in ["lesson-modular", "lesson-video", "lesson-quiz", "lesson-pdf"]):
                     # It's a lesson
-                    lesson_title_elem = item.query_selector(".lesson-wrapper")
-                    if lesson_title_elem:
-                        # Lesson title might include time, extract just the title
-                        lesson_text = lesson_title_elem.inner_text().strip()
+                    # For ul.dp-curriculum, title is in .lesson-wrapper
+                    # For #curriculum-list, title is in .title
+                    title_elem = item.query_selector(".lesson-wrapper, .title")
+                    if title_elem:
+                        lesson_text = title_elem.inner_text().strip()
                         lesson_title = lesson_text.split("\n")[0].strip()
                         print(f"│   └── {lesson_title}")
             

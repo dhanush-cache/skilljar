@@ -67,7 +67,7 @@ def download_course(slug, output_dir=None):
             page.goto(url, wait_until="domcontentloaded")
             
             try:
-                page.wait_for_selector(".dp-curriculum", timeout=15000)
+                page.wait_for_selector(".dp-curriculum, #curriculum-list", timeout=15000)
             except Exception:
                 logger.error("Curriculum not found. Cannot proceed with download.")
                 return
@@ -76,12 +76,12 @@ def download_course(slug, output_dir=None):
             course_path = os.path.join(output_dir, course_title)
             os.makedirs(course_path, exist_ok=True)
             
-            curriculum_list = page.query_selector("ul.dp-curriculum")
-            if not curriculum_list:
-                logger.error("Curriculum list not found.")
+            curriculum_container = page.query_selector("ul.dp-curriculum, #curriculum-list")
+            if not curriculum_container:
+                logger.error("Curriculum container not found.")
                 return
 
-            items = curriculum_list.query_selector_all("li")
+            items = curriculum_container.query_selector_all("li, div.lesson-section, a.lesson-modular, a.lesson-video, a.lesson-quiz, a.lesson-pdf")
             
             # Map course structure
             structure = []
@@ -89,32 +89,43 @@ def download_course(slug, output_dir=None):
             section_index = 0
             
             for item in items:
+                tag_name = item.evaluate("node => node.tagName").lower()
                 classes = item.get_attribute("class") or ""
-                if "section" in classes:
+                
+                # Check for section
+                if "section" in classes or tag_name == "h3" or item.query_selector("h3"):
                     section_index += 1
-                    section_title = sanitize_filename(item.inner_text().strip())
-                    current_section = {
-                        "index": section_index,
-                        "title": section_title,
-                        "lessons": []
-                    }
-                    structure.append(current_section)
-                elif any(l_type in classes for l_type in ["lesson-modular", "lesson-video"]):
-                    if not current_section: # Handle cases where lessons appear before any section
+                    # Try to find title in h3 first (for #curriculum-list)
+                    h3 = item.query_selector("h3")
+                    if h3:
+                        section_title = sanitize_filename(h3.inner_text().strip())
+                    else:
+                        section_title = sanitize_filename(item.inner_text().strip())
+                    
+                    if section_title:
+                        current_section = {
+                            "index": section_index,
+                            "title": section_title,
+                            "lessons": []
+                        }
+                        structure.append(current_section)
+                
+                # Check for lesson
+                elif any(l_type in classes for l_type in ["lesson-modular", "lesson-video", "lesson-quiz", "lesson-pdf"]):
+                    if not current_section:
                         section_index += 1
                         current_section = {"index": section_index, "title": "Introduction", "lessons": []}
                         structure.append(current_section)
                     
-                    lesson_title_elem = item.query_selector(".lesson-wrapper")
-                    if lesson_title_elem:
-                        lesson_text = lesson_title_elem.inner_text().strip()
+                    # Try both potential title containers
+                    title_elem = item.query_selector(".lesson-wrapper, .title")
+                    if title_elem:
+                        lesson_text = title_elem.inner_text().strip()
                         lesson_title = sanitize_filename(lesson_text.split("\n")[0].strip())
                         
                         # Get lesson URL
-                        # Lessons are usually <a> or have a data-url
                         href = item.get_attribute("data-url") or item.get_attribute("href")
-                        if not href and item.name == "li":
-                            # check children for <a>
+                        if not href:
                             link_elem = item.query_selector("a")
                             if link_elem:
                                 href = link_elem.get_attribute("href")
